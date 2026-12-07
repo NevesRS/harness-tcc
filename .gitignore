@@ -5,3 +5,4 @@ __pycache__/
 /logs
 /resumos_semanais
 /docs
+/.watchdog

@@ -71,7 +71,7 @@ def _split_last_user(contents):
     return contents, ""
 
 
-def chat(messages, model, reasoning=True):
+def chat(messages, model, reasoning=True, temperature=None):
     """Chama o Gemini via API Chat (recomendada pelo SDK) com retry em 429/5xx.
 
     Mesmo contrato de llm.chat(): {"message": dict, "usage": dict, "latency_s": float}.
@@ -86,6 +86,7 @@ def chat(messages, model, reasoning=True):
         # Não usamos tools: desliga o AFC explicitamente (é o que o próprio
         # Chat.send_message faz internamente) e evita o warning do SDK.
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        **({"temperature": temperature} if temperature is not None else {}),
     )
 
     for attempt in range(MAX_RETRIES):

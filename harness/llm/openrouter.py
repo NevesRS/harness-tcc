@@ -21,7 +21,7 @@ def _wait_before(attempt, response):
     return min(5 * (2 ** attempt), 45) + random.uniform(0, 3)
 
 
-def chat(messages, model, reasoning=True):
+def chat(messages, model, reasoning=True, temperature=None):
     """POST único com retry em 429/5xx e em respostas malformadas (sem choices).
 
     Retorna dict: {"message": dict, "usage": dict, "latency_s": float}.
@@ -33,6 +33,8 @@ def chat(messages, model, reasoning=True):
     }
     if reasoning:
         payload["reasoning"] = {"enabled": True}
+    if temperature is not None:
+        payload["temperature"] = temperature
 
     last_error = "sem tentativa"
     for attempt in range(MAX_RETRIES):

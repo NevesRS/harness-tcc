@@ -199,7 +199,7 @@ results/
 │   ├── comparison.md + lab-*/      # snapshot dos resultados da sessão
 │   └── logs/                       # logs/run_*.json da sessão
 └── figures/                        # gráficos (PNG+PDF, 300 DPI): tempo/turnos,
-                                    # eficiência e juiz — gerados por
+                                    # eficiência, juiz, juiz × execução — gerados por
                                     # harness/evaluation/generate_figures.py
 logs/
 ├── run_lab<lab>_<modelo>_run_<nn>.json  # log consolidado por run (schema da spec em docs/):

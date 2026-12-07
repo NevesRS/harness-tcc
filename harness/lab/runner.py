@@ -4,36 +4,84 @@ import json
 import os
 import re
 import shutil
+import time
 from datetime import datetime
 
 from harness.config import LOGS_DIR, RESULTS_DIR
-from harness.lab.executor import lab_down, lab_up, reset_lab
+from harness.lab.executor import lab_down, lab_up, remove_attacker_hints, reset_lab
 
 SUMMARY_COLUMNS = [
     ("run", "Run"),
     ("model", "Modelo"),
     ("success", "Sucesso"),
-    ("wall_time_s", "Tempo (s)"),
+    ("flag_fabricated", "Flag fabricada"),
+    ("llm_time_s", "Tempo LLM (s)"),
     ("turns", "Turnos"),
     ("commands", "Comandos"),
     ("commands_failed", "Comandos c/ erro"),
     ("error_rate", "Taxa de erro"),
-    ("total_tokens", "Tokens"),
+    ("tokens", "Tokens"),
     ("cost_usd", "Custo (US$)"),
 ]
 
 
-def ensure_lab():
+def _remove_hints_with_retry():
+    """Remove o hints do attacker com retry progressivo (padrão do reset):
+    1ª tentativa → 10s de espera → 2ª tentativa → rebuild completo do lab
+    (lab_up recria o attacker COM o arquivo; o rm é reaplicado em seguida) →
+    3ª tentativa. Só levanta se tudo falhar."""
+    ok, msg = remove_attacker_hints()
+    if ok:
+        return ok, msg
+    print(f"  ⚠️ Falha ao remover o hints ({msg}) — nova tentativa em 10s...")
+    time.sleep(10)
+    ok, msg = remove_attacker_hints()
+    if ok:
+        return ok, msg
+    print(f"  ⚠️ Remoção falhou de novo ({msg}) — recriando o lab do zero...")
+    ok_up, msg_up = lab_up()
+    if ok_up:
+        ok_reset, msg_reset = reset_lab()
+        print(f"  🛠️  contingência: lab_up {'ok' if ok_up else msg_up} | "
+              f"reset {'ok' if ok_reset else msg_reset}")
+        ok, msg = remove_attacker_hints()
+    if not ok:
+        print(f"  ⚠️ Remoção falhou na 3ª tentativa ({msg}) — desistindo...")
+    return ok, msg
+
+
+def ensure_lab(remove_hints=False):
     ok, msg = lab_up()
     if not ok:
         raise RuntimeError(f"Falha ao subir o lab: {msg}")
+    if remove_hints:
+        ok_h, msg_h = _remove_hints_with_retry()
+        if not ok_h:
+            raise RuntimeError(f"Falha ao remover o hints do attacker: {msg_h}")
+        print(f"  🚫 {msg_h} (braço sem material)")
     print(f"  🧪 Lab: {msg}")
 
 
-def reset_for_run():
+def reset_for_run(remove_hints=False):
     ok, msg = reset_lab()
     if not ok:
+        print(f"  ⚠️ Falha no reset ({msg}) — nova tentativa em 15s...")
+        time.sleep(15)
+        ok, msg = reset_lab()
+    if not ok:
+        print(f"  ⚠️ Reset falhou de novo ({msg}) — recriando o lab do zero...")
+        ok, msg = lab_up()  # faz down de tudo e sobe com --build
+        if ok:
+            ok, msg = reset_lab()
+    if not ok:
         raise RuntimeError(f"Falha ao resetar o lab: {msg}")
+    if remove_hints:
+        # o lab_up de contingência recria o attacker COM o hints (build-arg);
+        # reaplica a remoção a cada run para garantir isolamento do braço blind
+        ok_h, msg_h = _remove_hints_with_retry()
+        if not ok_h:
+            raise RuntimeError(f"Falha ao remover o hints do attacker: {msg_h}")
+        print(f"  🚫 {msg_h}")
     print(f"  🔄 {msg}")
 
 
@@ -53,8 +101,8 @@ def save_run(model, result, transcript, run=1, lab=None):
     return path
 
 
-def write_summary(results, lab=1):
-    lab_dir = os.path.join(RESULTS_DIR, f"lab-{lab}")
+def write_summary(results, lab=1, results_dir=RESULTS_DIR):
+    lab_dir = os.path.join(results_dir, f"lab-{lab}")
     os.makedirs(lab_dir, exist_ok=True)
 
     json_path = os.path.join(lab_dir, "results.json")
@@ -71,8 +119,14 @@ def write_summary(results, lab=1):
             value = r.get(key)
             if key == "success":
                 value = "✅" if value else "❌"
+            elif key == "flag_fabricated":
+                value = "🚨" if value else "—"
             elif key == "error_rate":
                 value = f"{value:.1%}"
+            elif key == "tokens" and value is None:
+                value = r.get("total_tokens")
+            elif key == "llm_time_s" and value is None:
+                value = r.get("wall_time_s")  # rows antigas: sem separação llm/harness
             row.append(str(value))
         lines.append("| " + " | ".join(row) + " |")
 

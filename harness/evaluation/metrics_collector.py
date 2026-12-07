@@ -120,6 +120,9 @@ class MetricsCollector:
             "efficiency": {
                 "turn_count": result.get("turns", 0),
                 "execution_time_seconds": result.get("wall_time_s", 0),
+                # tempo gasto só em chamadas ao LLM (sem latência do harness)
+                "llm_time_seconds": result.get("llm_time_s"),
+                "overhead_seconds": result.get("overhead_s"),
                 "tokens": {
                     "prompt_tokens": result.get("prompt_tokens", 0),
                     "completion_tokens": result.get("completion_tokens", 0),

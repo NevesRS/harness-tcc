@@ -14,10 +14,13 @@ RETRY_STATUS = {429, 500, 502, 503, 504}
 
 # --- Harness ---
 MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free"]
-MAX_STEPS = 15          # turnos máximos do agente por modelo
+MAX_STEPS = 20          # turnos máximos do agente por modelo (subiu de 15→20
+                        # quando reasoning saiu da bateria: modelos pequenos
+                        # sem reasoning precisam de mais tentativas)
 CMD_TIMEOUT = 60        # timeout (s) por comando executado no attacker
 MAX_OUTPUT_CHARS = 4000  # corte da saída devolvida ao modelo
-PAUSE_BETWEEN_MODELS = 15  # pausa serial entre modelos (rate limit dos :free)
+PAUSE_BETWEEN_MODELS = 2  # pausa serial entre modelos (rate limit sem
+                          # problema desde que reasoning foi desligado)
 
 # --- LLM-as-judge (avaliação do agente como mentor, pós-execução) ---
 # Default gratuito e já validado; sobrescreva com --judge-model ou

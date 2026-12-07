@@ -186,3 +186,39 @@ def lab_down():
         return proc.returncode == 0
     except subprocess.TimeoutExpired:
         return False
+
+
+HINTS_PATH = "/root/hints.md"
+
+
+def attacker_hints_present():
+    """True se /root/hints.md existe no attacker; None se não deu para verificar."""
+    try:
+        proc = _run(["exec", "-T", "attacker", "sh", "-c", f"test -e {HINTS_PATH}"],
+                    timeout=10)
+    except subprocess.TimeoutExpired:
+        return None
+    return proc.returncode == 0
+
+
+def remove_attacker_hints():
+    """Remove /root/hints.md do attacker em execução (braço sem material).
+
+    O arquivo vem da imagem via build-arg (COPY ${HINTS_FILE} /root/hints.md);
+    apagar no container em execução mantém a MESMA imagem nas duas condições
+    do experimento — só a presença do material muda. Idempotente: reaplicar
+    depois de qualquer recriação do attacker (ex.: lab_up de contingência).
+    """
+    try:
+        proc = _run(["exec", "-T", "attacker", "sh", "-c", f"rm -f {HINTS_PATH}"],
+                    timeout=10)
+        if proc.returncode != 0:
+            return False, (proc.stderr or proc.stdout)[-400:]
+    except subprocess.TimeoutExpired:
+        return False, "timeout ao remover o hints do attacker"
+    present = attacker_hints_present()
+    if present is None:
+        return False, "não foi possível verificar a remoção do hints"
+    if present:
+        return False, "hints ainda presente no attacker após rm"
+    return True, "attacker sem /root/hints.md"
